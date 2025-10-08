@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chatbot Data Kecamatan Batam Center</title>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f8f9fa; margin: 0; padding: 20px; }
+    #chatbox { max-width: 600px; margin: auto; background: white; border-radius: 10px; padding: 20px; box-shadow: 0 0 10px #ccc; }
+    .msg { margin: 10px 0; }
+    .user { text-align: right; color: blue; }
+    .bot { text-align: left; color: green; }
+    input { width: 80%; padding: 10px; }
+    button { padding: 10px; }
+  </style>
+</head>
+<body>
+  <div id="chatbox">
+    <h2>Chatbot Data Batam Center</h2>
+    <div id="messages"></div>
+    <input type="text" id="userInput" placeholder="Tulis pertanyaan..." />
+    <button onclick="sendMessage()">Kirim</button>
+  </div>
+
+  <script>
+    const apiKey = "AIzaSyCpNanFpTy3AQNB7PwRIHikfYeV8QMQaag"; // ganti dengan key asli
+
+    // Contoh data JSON statis
+    const data = {
+      databerita: [
+        { tanggal: "2025-10-08", judul: "Pembukaan Festival Kuliner Batam Center", isi: "Festival kuliner tahunan dibuka di Alun-Alun Batam Center dengan 50 stan UMKM." },
+        { tanggal: "2025-10-07", judul: "Perbaikan Jalan di Bengkong", isi: "Dinas PU mulai memperbaiki jalan rusak di sekitar Bengkong Laut." }
+      ],
+      datapenduduk: {
+        total: 87453,
+        laki: 43121,
+        perempuan: 44332,
+        kepala_keluarga: 20300
+      },
+      datafasilitas: {
+        sekolah: 24,
+        puskesmas: 3,
+        pasar: 2,
+        kantor_kelurahan: 4
+      }
+    };
+
+    async function callGemini(prompt) {
+      const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + apiKey, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: prompt }] }]
+        })
+      });
+      const json = await res.json();
+      return json?.candidates?.[0]?.content?.parts?.[0]?.text || "(tidak ada respons)";
+    }
+
+    async function sendMessage() {
+      const userInput = document.getElementById("userInput");
+      const question = userInput.value.trim();
+      if (!question) return;
+      appendMessage("user", question);
+      userInput.value = "";
+
+      const userInformation = {
+        datetime: new Date().toISOString(),
+        location: "Kecamatan Batam Center"
+      };
+
+      // Tahap 1: Tentukan data yang diperlukan
+      const identifyPrompt = `
+Kamu adalah AI yang membantu menentukan data apa yang dibutuhkan berdasarkan pertanyaan user.
+
+User bertanya: "${question}"
+Data yang tersedia: databerita, datapenduduk, datafasilitas.
+Balas hanya dengan salah satu dari nama data di atas tanpa penjelasan tambahan.
+      `;
+      const dataName = (await callGemini(identifyPrompt)).trim().toLowerCase();
+      console.log("Identified data:", dataName);
+
+      // Ambil JSON yang sesuai
+      const relatedData = data[dataName] || {};
+
+      // Tahap 2: Jawab berdasarkan data
+      const answerPrompt = `
+Jawab pertanyaan user berikut dengan menggunakan data JSON yang diberikan.
+User question: "${question}"
+User information: ${JSON.stringify(userInformation)}
+Data terkait (${dataName}): ${JSON.stringify(relatedData, null, 2)}
+      `;
+      const answer = await callGemini(answerPrompt);
+      appendMessage("bot", answer);
+    }
+
+    function appendMessage(sender, text) {
+      const div = document.createElement("div");
+      div.className = "msg " + sender;
+      div.innerText = text;
+      document.getElementById("messages").appendChild(div);
+    }
+  </script>
+</body>
+</html>
